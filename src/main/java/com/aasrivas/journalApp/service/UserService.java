@@ -6,31 +6,53 @@ import org.bson.types.ObjectId;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.locks.ReentrantLock;
 
 @Component
 public class UserService {
     @Autowired
     private UserRepository userRepository;
 
+    private final ReentrantLock lock = new ReentrantLock();
+
+    @Transactional
     public void createUser(User user) {
-        user.setRoles(Arrays.asList("USER"));
-        user.setPassword(new BCryptPasswordEncoder().encode(user.getPassword()));
-        userRepository.save(user);
+        lock.lock();
+        try {
+            user.setRoles(Arrays.asList("USER"));
+            user.setPassword(new BCryptPasswordEncoder().encode(user.getPassword()));
+            userRepository.save(user);
+        } finally {
+            lock.unlock();
+        }
     }
 
+    @Transactional
     public void createAdmin(User user) {
-        user.setRoles(Arrays.asList("USER", "ADMIN"));
-        user.setPassword(new BCryptPasswordEncoder().encode(user.getPassword()));
-        userRepository.save(user);
+        lock.lock();
+        try {
+            user.setRoles(Arrays.asList("USER", "ADMIN"));
+            user.setPassword(new BCryptPasswordEncoder().encode(user.getPassword()));
+            userRepository.save(user);
+        } finally {
+            lock.unlock();
+        }
     }
 
+    @Transactional
     public void saveUser(User user) {
-        userRepository.save(user);
+        lock.lock();
+        try {
+            userRepository.save(user);
+        } finally {
+            lock.unlock();
+        }
     }
 
     public Optional<User> getById(ObjectId id) {
@@ -41,25 +63,37 @@ public class UserService {
         return userRepository.findAll();
     }
 
+    @Transactional
     public void update(Map<String, String> updates, String userName) {
-        User existingUser = findByUserName(userName);
-        updates.forEach((key, value) -> {
-            switch (key) {
-                case "userName":
-                    existingUser.setUserName(value);
-                    break;
-                case "password":
-                    existingUser.setPassword(new BCryptPasswordEncoder().encode(value));
-                    break;
-            }
-        });
+        lock.lock();
+        try {
+            User existingUser = findByUserName(userName);
+            updates.forEach((key, value) -> {
+                switch (key) {
+                    case "userName":
+                        existingUser.setUserName(value);
+                        break;
+                    case "password":
+                        existingUser.setPassword(new BCryptPasswordEncoder().encode(value));
+                        break;
+                }
+            });
 
-        userRepository.save(existingUser);
+            userRepository.save(existingUser);
+        } finally {
+            lock.unlock();
+        }
     }
 
+    @Transactional
     public void delete(String userName) {
-        User existingUser = findByUserName(userName);
-        userRepository.deleteById(existingUser.getId());
+        lock.lock();
+        try {
+            User existingUser = findByUserName(userName);
+            userRepository.deleteById(existingUser.getId());
+        } finally {
+            lock.unlock();
+        }
     }
 
     public User findByUserName(String userName) {
